@@ -3,14 +3,10 @@
     "name": "Hide People You May Know",
     "version": "1.0.1",
     "description": "Hides the 'People You May Know' section on Facebook.",
-    "permissions": [
-      "activeTab",
-      "webNavigation"
-    ],
     "content_scripts": [
       {
-        "matches": ["*://*.facebook.com/*"],
-        "js": ["content.js"],
+        "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
+        "js": ["core.js", "content.js"],
         "run_at": "document_idle"
       }
     ],

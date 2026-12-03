@@ -1,54 +1,25 @@
 // content.js
 // Hides the "People You May Know" section on Facebook.
+// Uses FBCore from core.js (loaded first, see manifest.json).
 (function () {
   // Lowercase titles to hide. Add translations here if your Facebook isn't in English.
   const TARGET_TITLES = new Set([
     'people you may know',
   ]);
 
-  // Climb from a heading to the nearest ancestor with an inline border-radius (the card).
-  function findCard(el) {
-    let node = el.parentElement;
-    let depth = 0;
-    while (node && node !== document.body && depth < 25) {
-      const style = node.getAttribute('style') || '';
-      if (/border-radius/i.test(style)) {
-        // Hide the wrapper too if the card is its only child (avoids leftover spacing)
-        const wrapper = node.parentElement;
-        if (wrapper && wrapper !== document.body && wrapper.children.length === 1) {
-          return wrapper;
-        }
-        return node;
-      }
-      node = node.parentElement;
-      depth++;
+  const sections = FBCore.tracker(20);
+
+  // Find the section by its heading, then hide the whole feed unit containing it.
+  // Matching on heading text and the feed's structure (not class names or ids) keeps
+  // this working when Facebook changes its generated markup.
+  FBCore.watch(() => {
+    const headings = document.querySelectorAll('[role="main"] h2, [role="main"] h3, [role="main"] [role="heading"]');
+    for (const h of headings) {
+      if (sections.isDone(h) || !TARGET_TITLES.has(FBCore.normText(h))) continue;
+      const r = FBCore.findFeedUnit(h);
+      if (!r.done) { sections.fail(h); continue; }
+      if (r.node) FBCore.hide(r.node);
+      sections.markDone(h);
     }
-    return null;
-  }
-
-  function hideCard(el) {
-    if (el.dataset.sectionChecked) return;
-    el.dataset.sectionChecked = '1';
-    const card = findCard(el);
-    if (card) card.style.setProperty('display', 'none', 'important');
-  }
-
-  function hideSections() {
-    // Headings: text directly in the h2/h3, or inside a span within it
-    document.querySelectorAll('h2, h3').forEach(h => {
-      if (h.dataset.sectionChecked) return;
-      const text = (h.textContent || '').trim().toLowerCase();
-      if (TARGET_TITLES.has(text)) hideCard(h);
-    });
-  }
-
-  // Debounce: Facebook mutates the DOM constantly
-  let timer = null;
-  function schedule() {
-    clearTimeout(timer);
-    timer = setTimeout(hideSections, 150);
-  }
-
-  hideSections();
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  });
 })();
